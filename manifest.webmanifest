@@ -1,0 +1,9 @@
+{
+  "name": "Sewing companion",
+  "short_name": "Sewing",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f3c53a"
+}

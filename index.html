@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sewing companion</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sewing">
+<meta name="theme-color" content="#f3c53a">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="claude:search" content="A dressmaker's workroom helper for phones and tablets. It tracks sewing projects with pattern, fabric, notions and fit notes, compares body measurements with a pattern size chart to suggest a size, keeps a fabric stash and pattern library, and stores dated measurements for each person. It keeps photos of fabric swatches, pattern envelopes, inspiration, fittings and finished makes, compares two fitting photos side by side or overlaid, and previews a fabric photo on a simple dress, skirt, top or trousers shape. It also has alteration maths, a fabric settings guide with personal notes, and tools for circle skirts, gathering, pleats, elastic, bias tape and buttons, under a tape-measure yellow header.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, practical workbench helper; calm and legible with pins in hand.
+   IDEA: a tailor's tape measure and the chalk marks on a cutting table.
+   PICTURE: the working project board itself; results drawn large like chalk marks; tape ticks across the header.
+   COLOUR and TYPE: tape yellow, pincushion red, denim blue on white (night: deep denim). Young Serif titles, Figtree body.
+   LAYOUT: yellow tape header, tab row, one job per view; cards in a grid; calculators with inputs left, result right. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121722);--ink:light-dark(#1c1c24,#ecebe6);--soft:light-dark(#5b5d68,#a9adb9);--tape:#f3c53a;--tapeInk:#231d05;--red:light-dark(#c8303f,#ff6b78);--denim:light-dark(#2c4f86,#8fb1e6);--card:light-dark(#f4f5f8,#1b2230);--line:light-dark(#dfe2e8,#2c3546);--ok:light-dark(#1d6b45,#7fd6a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input,select,textarea{font:inherit;font-size:17px;width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:48px;padding:10px 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--denim);border-color:var(--denim);color:var(--bg)}
+.hint{color:var(--soft);font-size:14px;margin:4px 0 0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--tape);color:var(--tapeInk);position:relative;padding:22px 0 34px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:20px;background:
+ repeating-linear-gradient(90deg,var(--tapeInk) 0 1.5px,transparent 1.5px 48px) bottom/100% 20px no-repeat,
+ repeating-linear-gradient(90deg,var(--tapeInk) 0 1px,transparent 1px 24px) bottom/100% 13px no-repeat,
+ repeating-linear-gradient(90deg,var(--tapeInk) 0 1px,transparent 1px 6px) bottom/100% 6px no-repeat;opacity:.75}
+.hd{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(30px,5vw,46px)}
+header p{margin:4px 0 0;font-size:16px}
+.units{display:flex;border:2px solid var(--tapeInk);border-radius:12px;overflow:hidden}
+.units button{border:0;border-radius:0;background:transparent;color:var(--tapeInk);min-width:64px}
+.units button[aria-pressed=true]{background:var(--tapeInk);color:var(--tape)}
+nav{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;padding:8px 0}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;padding:11px 16px;border-radius:999px;min-height:44px}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+</style>
+<header><div class="wrap hd">
+  <div><h1>Sewing companion</h1><p>Projects, patterns, fabric and fit in one place.</p></div>
+  <div class="units" role="group" aria-label="Units"><button id="uIn" aria-pressed="true">inches</button><button id="uCm" aria-pressed="false">cm</button></div>
+</div></header>
+<nav><div class="wrap scroll">
+  <a href="#projects">Projects</a><a href="#fit">Fit helper</a><a href="#stash">Stash</a><a href="#preview">Preview</a><a href="#people">Measurements</a><a href="#tools">Tools</a><a href="#fabrics">Fabric guide</a><a href="#alter">Alterations</a>
+</div></nav>
+
+<style>
+main{padding:26px 0 60px}
+.view h2{font-size:clamp(28px,4vw,38px);margin-bottom:6px}
+.view h2.sub{font-size:26px;margin:34px 0 12px}
+.lead{color:var(--soft);margin:0 0 18px;max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;align-items:center}.bar input{flex:1 1 220px;width:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--card);border-radius:16px;padding:18px;border-top:4px solid var(--denim);overflow-wrap:anywhere}
+.card h3{font-size:23px;margin-bottom:8px;overflow-wrap:anywhere}
+.meas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:10px 0;font-size:15px}
+.meas.one{grid-template-columns:minmax(0,1fr)}
+.meas div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.meas b{white-space:nowrap}.meas.one b{white-space:normal;text-align:right;overflow-wrap:anywhere}
+.note{white-space:pre-wrap;font-size:15px;margin:8px 0;overflow-wrap:anywhere}
+.note b{display:block;font-size:14px;color:var(--soft)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.form{background:var(--card);border-radius:16px;padding:20px;margin-bottom:20px;border:2px solid var(--denim);overflow-wrap:anywhere}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:0 14px}
+.empty{padding:28px;border:2px dashed var(--line);border-radius:16px;text-align:center;color:var(--soft);grid-column:1/-1}
+.ask{background:light-dark(#fde6e8,#3a1a1f);border-radius:10px;padding:10px;margin-top:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg.sm button{min-height:44px;padding:6px 11px;font-size:14px}
+.chk{display:flex;gap:10px;align-items:center;font-weight:400;margin:8px 0}.chk input{width:24px;min-height:24px;flex:none}
+.good{color:var(--ok);font-weight:600}.bad{color:var(--red);font-weight:600}
+.warn{background:light-dark(#fff1d0,#3a2f10);border-radius:10px;padding:10px 12px;margin-top:14px;font-size:15px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:start}
+.res{background:var(--card);border-radius:18px;padding:24px;border-left:6px solid var(--red);position:sticky;top:76px;overflow-wrap:anywhere}
+.big{font-family:"Young Serif",Georgia,serif;font-size:clamp(40px,7vw,68px);line-height:1.05;color:var(--red)}
+.mid{font-size:40px;white-space:nowrap}
+.res .cap,.card .cap{font-weight:600;margin:0 0 8px}
+.res ul,.card ul{margin:14px 0 0;padding-left:20px}.res li,.card li{margin:6px 0}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px;table-layout:fixed}th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;vertical-align:top}th:first-child,td:first-child{text-align:left}
+.fileb{display:inline-flex;align-items:center;font-weight:600;min-height:48px;padding:10px 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;margin:0;font-size:17px}
+.thb{padding:0;border:0;background:none;min-height:0;border-radius:10px;overflow:hidden;display:block;width:100%;color:var(--ink);text-align:center}
+.sw{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--line);margin-bottom:12px}
+.thumbs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px;margin-top:12px}.thumbs figure{margin:0;flex:none;width:84px}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;display:block;background:var(--line)}.thumbs figcaption{font-size:13px;color:var(--soft);text-align:center}
+.env{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.env img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:block;background:var(--line)}.env span{display:block;font-size:13px;color:var(--soft)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,220px),1fr));gap:12px;grid-column:1/-1}.gal figure{margin:0}.gal img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block;background:var(--line)}.gal figcaption{font-size:14px;margin-top:4px;font-weight:600}
+.phrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.phthumb{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.ov{position:fixed;inset:0;background:rgba(10,12,18,.88);z-index:50;overflow:auto;padding:12px 12px 28px}
+.ovin{max-width:980px;margin:0 auto;background:var(--bg);border-radius:18px;padding:16px}
+.ovbar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font-weight:600}
+.ovimg{display:block;max-width:100%;max-height:72vh;margin:0 auto;border-radius:10px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.cmp figure{margin:0}.cmp img{width:100%;max-height:62vh;object-fit:contain;background:var(--card);border-radius:10px;display:block}
+.stackc{position:relative;max-width:560px;margin:12px auto 0}.stackc img{width:100%;display:block;border-radius:10px}.stackc img+img{position:absolute;inset:0;height:100%;object-fit:contain}
+.pick{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.pick button{padding:0;flex:none;border:3px solid transparent;border-radius:12px;min-height:0;background:none}.pick button[aria-pressed=true]{border-color:var(--red)}.pick img{width:64px;height:64px;object-fit:cover;border-radius:9px;display:block}
+.pvg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:14px}.pvg figure{margin:0;text-align:center}.pvg svg{width:100%;max-height:440px;display:block}.pvg figcaption{font-weight:600;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:60;max-width:90vw;font-size:15px}
+.linkb{background:none;border:0;color:var(--denim);text-decoration:underline;padding:6px 0;min-height:44px;font-weight:600}
+a.pri{display:inline-flex;align-items:center;min-height:48px;padding:10px 18px;border-radius:10px;background:var(--denim);color:var(--bg);text-decoration:none;font-weight:600;margin-top:8px;overflow-wrap:anywhere}
+details summary{cursor:pointer;font-weight:600;min-height:44px;padding:10px 0}
+@media(max-width:700px){.calc{grid-template-columns:minmax(0,1fr)}.res{position:static}#v-preview .res{order:-1}}
+</style>
+<main class="wrap">
+
+<section class="view" id="v-projects">
+  <h2>Projects</h2>
+  <p class="lead">Everything about each make: the pattern, the fabric, what to buy, what you changed, and what to remember next time.</p>
+  <div class="bar"><div class="seg" id="pFilter" role="group" aria-label="Show"><button data-pf="active" aria-pressed="true">In progress</button><button data-pf="done" aria-pressed="false">Finished</button><button data-pf="all" aria-pressed="false">All</button><button data-pf="gallery" aria-pressed="false">Gallery</button></div><button class="pri" data-act="new" data-s="projects" style="margin-left:auto">New project</button></div>
+  <div class="form" id="form-projects" hidden></div>
+  <div class="cards" id="list-projects"></div>
+</section>
+
+<section class="view" id="v-fit" hidden>
+  <h2>Fit helper</h2>
+  <p class="lead">Compares a person's measurements with a pattern's size chart, suggests the size to cut, and shows where to blend between sizes.</p>
+  <div class="calc">
+    <div>
+      <label for="fitWho">Person</label><select id="fitWho"></select>
+      <label for="fitPat">Pattern</label><select id="fitPat"></select>
+      <label for="fitType">Garment</label><select id="fitType"><option value="top">Top, dress or jacket (fit from the bust)</option><option value="bottom">Skirt or trousers (fit from the hip)</option></select>
+      <div class="row2">
+        <div><label for="fitFB">Finished bust on pattern (<span class="u">in</span>)</label><input id="fitFB" data-len inputmode="decimal"></div>
+        <div><label for="fitFH">Finished hip on pattern (<span class="u">in</span>)</label><input id="fitFH" data-len inputmode="decimal"></div>
+      </div>
+      <p class="hint">Finished measurements are optional. They are often printed on the pattern tissue or envelope, and show how much room the garment has.</p>
+    </div>
+    <div class="res" id="fitRes" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="view" id="v-stash" hidden>
+  <h2>Stash</h2>
+  <p class="lead">Your fabric and patterns. Each fabric shows which saved patterns it is long enough for.</p>
+  <div class="bar"><input id="sQ" type="search" placeholder="Search fabric and patterns" aria-label="Search stash"><button class="pri" data-act="new" data-s="fabrics">Add fabric</button><button class="pri" data-act="new" data-s="patterns">Add pattern</button></div>
+  <div class="form" id="form-fabrics" hidden></div>
+  <div class="form" id="form-patterns" hidden></div>
+  <h2 class="sub">Fabric</h2><div class="cards" id="list-fabrics"></div>
+  <h2 class="sub">Patterns</h2><div class="cards" id="list-patterns"></div>
+</section>
+
+<section class="view" id="v-preview" hidden>
+  <h2>Fabric preview</h2>
+  <p class="lead">See a fabric as a simple garment shape. It's a rough sketch for comparing prints and colours, not a realistic picture.</p>
+  <div class="calc">
+    <div>
+      <label for="pvG">Garment</label><select id="pvG"><option value="dress">Dress</option><option value="skirt">Skirt</option><option value="top">Top</option><option value="trousers">Trousers</option></select>
+      <label for="pvA">Fabric A</label><select id="pvA"></select>
+      <button class="linkb" data-act="pvtemp" data-k="a">Use a photo without saving it</button>
+      <label for="pvB">Fabric B, to compare (optional)</label><select id="pvB"></select>
+      <button class="linkb" data-act="pvtemp" data-k="b">Use a photo without saving it</button>
+      <label for="pvS">Print size</label><input type="range" id="pvS" min="12" max="160" value="60" style="padding:0">
+      <p class="hint">Drag until the print looks about the right size on the garment. "Without saving" is handy at the fabric store.</p>
+    </div>
+    <div class="res" id="pvRes" aria-live="polite" style="border-left-color:var(--denim)"></div>
+  </div>
+</section>
+
+<section class="view" id="v-people" hidden>
+  <h2>Measurements</h2>
+  <p class="lead">One card per person you sew for, yourself included. Earlier measurements are kept with their dates when you update them.</p>
+  <p class="hint" id="bNudge" hidden></p>
+  <div class="bar"><input id="cQ" type="search" placeholder="Search names or notes" aria-label="Search people"><button class="pri" data-act="new" data-s="clients">Add person</button></div>
+  <div class="form" id="form-clients" hidden></div>
+  <div class="cards" id="list-clients"></div>
+  <details style="margin-top:28px"><summary>Back up or move everything</summary>
+    <p class="hint">Everything, photos included, is saved in this browser on this device only. Save a backup file now and then, and keep it somewhere safe (email it to yourself, or put it in iCloud Drive). The same file moves everything to a new device.</p>
+    <div class="acts"><button class="pri" id="bSave">Save backup file</button><label class="fileb" for="bFile">Open backup file</label><input type="file" id="bFile" accept=".json,application/json,text/plain" hidden></div><p class="hint" id="bFmsg" role="status"></p>
+    <p class="hint" style="margin-top:16px">Or copy the backup as text (photos are not included in text):</p>
+    <div class="acts"><button id="bCopy">Copy backup</button><button id="bLoad">Restore from pasted backup</button></div>
+    <textarea id="bTxt" rows="4" style="margin-top:10px" aria-label="Backup text"></textarea><p class="hint" id="bMsg"></p>
+  </details>
+</section>
+
+<section class="view" id="v-tools" hidden>
+  <h2>Tools</h2>
+  <p class="lead">Small calculations that come up at the cutting table.</p>
+  <div class="cards">
+    <div class="card"><h3>Gathering</h3>
+      <label for="gW">Finished width to gather into (<span class="u">in</span>)</label><input id="gW" data-len inputmode="decimal" value="28">
+      <label for="gR">Fullness</label><select id="gR"><option value="1.5">1.5× soft (heavier fabric)</option><option value="2" selected>2× standard</option><option value="2.5">2.5× full</option><option value="3">3× very full (sheers)</option></select>
+      <div id="gRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Knife pleats</h3>
+      <label for="plW">Finished width (<span class="u">in</span>)</label><input id="plW" data-len inputmode="decimal" value="28">
+      <div class="row2"><div><label for="plN">Number of pleats</label><input id="plN" inputmode="numeric" value="14"></div>
+      <div><label for="plD">Pleat depth (<span class="u">in</span>)</label><input id="plD" data-len inputmode="decimal" value="1"></div></div>
+      <div id="plRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Elastic length</h3>
+      <label for="eM">Body measurement where it sits (<span class="u">in</span>)</label><input id="eM" data-len inputmode="decimal" value="30">
+      <div id="eRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Lengthen or shorten a pattern</h3>
+      <div class="row2"><div><label for="lsP">Pattern length (<span class="u">in</span>)</label><input id="lsP" data-len inputmode="decimal" value="16"></div>
+      <div><label for="lsB">Body length (<span class="u">in</span>)</label><input id="lsB" data-len inputmode="decimal" value="17"></div></div>
+      <p class="hint">For example, back waist length from the size chart against the person's own.</p>
+      <div id="lsRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Circle skirt</h3>
+      <label for="kW">Waist (<span class="u">in</span>)</label><input id="kW" data-len inputmode="decimal" value="28">
+      <label for="kL">Skirt length (<span class="u">in</span>)</label><input id="kL" data-len inputmode="decimal" value="24">
+      <label for="kT">Type</label><select id="kT"><option value="1">Full circle</option><option value="2">Half circle</option><option value="4">Quarter circle</option></select>
+      <div id="kRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Continuous bias tape</h3>
+      <label for="bL">Length of bias needed (<span class="u">in</span>)</label><input id="bL" data-len inputmode="decimal" value="120">
+      <label for="bW">Strip width (<span class="u">in</span>)</label><input id="bW" data-len inputmode="decimal" value="2">
+      <div id="bRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Button spacing</h3>
+      <label for="pL">Distance from first to last button (<span class="u">in</span>)</label><input id="pL" data-len inputmode="decimal" value="18">
+      <label for="pN">Number of buttons</label><input id="pN" inputmode="numeric" value="7">
+      <div id="pRes" style="margin-top:12px"></div></div>
+    <div class="card"><h3>Inches ↔ cm</h3>
+      <label for="cvI">Inches</label><input id="cvI" inputmode="decimal" value="5/8">
+      <p id="cvIr" class="big mid" style="margin:8px 0"></p>
+      <label for="cvC">Centimetres</label><input id="cvC" inputmode="decimal" value="1.5">
+      <p id="cvCr" class="big mid" style="margin:8px 0"></p></div>
+    <div class="card"><h3>Rough yardage guess</h3>
+      <label for="yG">Garment</label><select id="yG"></select>
+      <div class="row2"><div><label for="yS">Size</label><select id="yS"><option value=".9">XS</option><option value=".95">S</option><option value="1" selected>M</option><option value="1.1">L</option><option value="1.2">XL</option><option value="1.3">2XL</option><option value="1.42">3XL</option></select></div>
+      <div><label for="yW">Fabric width</label><select id="yW"><option value="45">45" / 115 cm</option><option value="60" selected>60" / 150 cm</option></select></div></div>
+      <div id="yRes" style="margin-top:12px"></div>
+      <p class="hint">Only for buying fabric before you have a pattern. The pattern envelope is always the better number.</p></div>
+  </div>
+</section>
+
+<section class="view" id="v-fabrics" hidden>
+  <h2>Fabric guide</h2>
+  <p class="lead">Starting settings for each fabric, with space for the settings that worked on your own machine. Always test on a scrap first.</p>
+  <div class="bar"><input id="fQ" type="search" placeholder="Search: silk, knit, denim…" aria-label="Search fabrics"></div>
+  <div class="cards" id="fList"></div>
+</section>
+
+<section class="view" id="v-alter" hidden>
+  <h2>Alterations</h2>
+  <p class="lead">Pin the garment on the person, measure the pin, and this gives the new stitching line.</p>
+  <div class="calc">
+    <div>
+      <div class="seg" role="group" aria-label="Alteration type">
+        <button data-mode="in" aria-pressed="true">Take in</button><button data-mode="out" aria-pressed="false">Let out</button><button data-mode="hem" aria-pressed="false">Hem</button>
+      </div>
+      <div id="aSeams">
+        <label for="aHow">What did you measure?</label>
+        <select id="aHow"><option value="pin">The pinned fold at each seam</option><option value="total">The total change around the body</option></select>
+        <label for="aAmt" id="aAmtL"></label>
+        <input id="aAmt" data-len inputmode="decimal" value="1/2">
+        <label for="aN">Seams sharing the change</label>
+        <select id="aN"><option value="1">1 (centre back only)</option><option value="2" selected>2 (side seams)</option><option value="3">3 (side seams + centre back)</option><option value="4">4 (side + princess seams or darts)</option><option value="6">6 (all vertical seams)</option></select>
+        <div id="aSAwrap" hidden>
+          <label for="aSA">Seam allowance inside the garment now (<span class="u">in</span>)</label>
+          <input id="aSA" data-len inputmode="decimal" value="5/8">
+          <p class="hint">Turn the garment inside out and measure from the stitching to the cut edge.</p>
+        </div>
+      </div>
+      <div id="aHem" hidden>
+        <div class="row2">
+          <div><label for="hCur">Current length (<span class="u">in</span>)</label><input id="hCur" data-len inputmode="decimal" value="32"></div>
+          <div><label for="hNew">Wanted length (<span class="u">in</span>)</label><input id="hNew" data-len inputmode="decimal" value="30 1/2"></div>
+          <div><label for="hDep">Hem depth (<span class="u">in</span>)</label><input id="hDep" data-len inputmode="decimal" value="1 1/4"></div>
+          <div><label for="hTurn">Turn-under (<span class="u">in</span>)</label><input id="hTurn" data-len inputmode="decimal" value="1/4"></div>
+        </div>
+        <p class="hint">Typical hem depths: trousers 1¼–1½", skirts 1–2", shirts ½", knits ¾–1".</p>
+      </div>
+      <p class="hint">You can type 1 5/8, 1.625 or 1⅝.</p>
+    </div>
+    <div class="res" id="aRes" aria-live="polite"></div>
+  </div>
+</section>
+</main>
+<div class="ov" id="ov" hidden></div><div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ok=v=>typeof v==='number'&&isFinite(v);
+const FR=['','⅛','¼','⅜','½','⅝','¾','⅞'];
+const UF={'⅛':' 1/8','¼':' 1/4','⅜':' 3/8','½':' 1/2','⅝':' 5/8','¾':' 3/4','⅞':' 7/8'};
+let unit='in';
+try{if(localStorage.getItem('sew.unit')==='cm')unit='cm'}catch(e){}
+
+// ---------- numbers and units (lengths are stored in inches, fabric in yards)
+function num(s){
+  s=String(s??'').replace(/[⅛¼⅜½⅝¾⅞]/g,m=>UF[m]).replace(/["″]/g,'').replace(',','.').trim(); if(!s)return NaN;
+  let t=0; for(const p of s.split(/\s+/)){ if(p.includes('/')){const[a,b]=p.split('/').map(Number); if(!b||isNaN(a))return NaN; t+=a/b} else {const v=Number(p); if(isNaN(v))return NaN; t+=v} } return t;
+}
+const toIn=v=>unit==='cm'?v/2.54:v, toYd=v=>unit==='cm'?v/0.9144:v;
+const len=id=>toIn(num($(id).value)), yds=id=>toYd(num($(id).value));
+function f8(x){const n=Math.round(Math.abs(x)*8),w=Math.floor(n/8),r=n%8;return (x<0&&n?'−':'')+(w||!r?w:'')+FR[r]}
+function p8(x){const n=Math.round(Math.abs(x)*8),w=Math.floor(n/8),r=n%8,g=(a,b)=>b?g(b,a%b):a,d=g(r,8);return ((x<0&&n?'-':'')+(w?w:'')+(r?(w?' ':'')+(r/d)+'/'+(8/d):''))||'0'}
+const fmt=x=>!ok(x)?'—':unit==='cm'?(Math.round(x*25.4)/10)+' cm':f8(x)+'"';
+const fmtY=y=>!ok(y)?'—':unit==='cm'?(Math.round(y*91.44)/100)+' m':f8(y)+' yd';
+const plain=x=>!ok(x)?'':unit==='cm'?String(Math.round(x*25.4)/10):p8(x);
+const plainY=y=>!ok(y)?'':unit==='cm'?String(Math.round(y*91.44)/100):p8(y);
+const r3=v=>Math.round(v*1000)/1000;
+const today=()=>new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
+const dd=s=>{const[a,b,c]=String(s).split('-').map(Number);return a&&b&&c?new Date(a,b-1,c).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):''};
+
+function parseChart(text){ // one size per line: size, bust, waist, hip
+  return String(text||'').split('\n').map(l=>{const p=l.includes(',')?l.split(','):l.includes(';')?l.split(';'):l.trim().split(/\s+/); const s=(p[0]||'').trim(); if(!s)return null;
+    const v=[1,2,3].map(i=>{const x=toIn(num(p[i])); return ok(x)?r3(x):null}); return v.some(ok)?{s,b:v[0],w:v[1],h:v[2]}:null}).filter(Boolean);
+}
+const chartText=z=>(z||[]).map(r=>[r.s,plain(r.b),plain(r.w),plain(r.h)].join(', ')).join('\n');
+
+function setUnit(u){
+  if(u===unit)return;
+  const L=$$('[data-len]').map(i=>[i,toIn(num(i.value))]), Y=$$('[data-yd]').map(i=>[i,toYd(num(i.value))]), C=$$('[data-chart]').map(t=>[t,parseChart(t.value)]);
+  unit=u; try{localStorage.setItem('sew.unit',u)}catch(e){}
+  for(const[i,v]of L) if(ok(v)) i.value=plain(v);
+  for(const[i,v]of Y) if(ok(v)) i.value=plainY(v);
+  for(const[t,z]of C) if(z.length) t.value=chartText(z);
+  paintUnits(); renderAll();
+}
+function paintUnits(){ $('#uIn').setAttribute('aria-pressed',unit==='in'); $('#uCm').setAttribute('aria-pressed',unit==='cm'); $$('.u').forEach(e=>e.textContent=unit); $$('.uy').forEach(e=>e.textContent=unit==='cm'?'metres':'yards') }
+$('#uIn').onclick=()=>setUnit('in'); $('#uCm').onclick=()=>setUnit('cm');
+
+// ---------- routing
+const VIEWS=['projects','fit','stash','preview','people','tools','fabrics','alter'], ALIAS={clients:'people',yardage:'tools'};
+function route(){let h=location.hash.slice(1); h=ALIAS[h]||h; const v=VIEWS.includes(h)?h:'projects';
+  VIEWS.forEach(n=>$('#v-'+n).hidden=n!==v); $$('nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+addEventListener('hashchange',route);
+
+// ---------- photos (IndexedDB, shrunk to 1280px JPEG)
+const idb=new Promise(res=>{try{const r=indexedDB.open('sew-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
+const tx=async(mode,fn)=>{const db=await idb; if(!db)throw new Error('no db'); return new Promise((res,rej)=>{const t=db.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error)})};
+const pPut=(id,b)=>tx('readwrite',s=>s.put(b,id)), pGet=id=>tx('readonly',s=>s.get(id)), pDel=id=>{delete urls[id]; return tx('readwrite',s=>s.delete(id)).catch(()=>{})};
+const urls={}, newPid=()=>'ph'+Date.now().toString(36)+Math.floor(Math.random()*1e6);
+async function url(id){if(!id)return ''; if(urls[id])return urls[id]; try{const b=await pGet(id); return b?(urls[id]=URL.createObjectURL(b)):''}catch(e){return ''}}
+function hydrate(){$$('img[data-ph]:not([src])').forEach(im=>url(im.dataset.ph).then(u=>{if(u&&!im.src)im.src=u}))}
+let toastT; function toast(m){const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,4000)}
+async function shrink(file){
+  let src; try{src=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){src=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+  const w=src.width,h=src.height,k=Math.min(1,1280/Math.max(w,h)),c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height); const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.8)); if(!b)throw new Error('encode'); return b;
+}
+const fi=document.createElement('input'); fi.type='file'; fi.accept='image/*'; fi.hidden=true; document.body.append(fi);
+function pick(multi,cb){fi.multiple=multi; fi.onchange=async()=>{const fs=[...fi.files]; fi.value=''; const out=[]; for(const f of fs){try{out.push(await shrink(f))}catch(e){}} if(out.length)cb(out); else if(fs.length)toast('That photo couldn\'t be opened.')}; fi.click()}
+const toData=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(b)});
+function fromData(s){const[h,b64]=s.split(','),bin=atob(b64),u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new Blob([u],{type:(h.match(/:(.*?);/)||[])[1]||'image/jpeg'})}
+const phIds=r=>[r.photo,r.front,r.back,...(r.photos||[]).map(x=>x.id)].filter(Boolean);
+const allPh=()=>[...new Set(['fabrics','patterns','projects'].flatMap(n=>D[n].flatMap(phIds)))];
+const KIND={inspo:'Inspiration',fit:'Fitting',prog:'Progress',done:'Finished'}, KO=Object.keys(KIND);
+const sortPh=a=>a.slice().sort((x,y)=>KO.indexOf(x.k)-KO.indexOf(y.k));
+
+// ---------- saved data
+const NAMES=['clients','projects','fabrics','patterns','notes'], D={}, cols={};
+for(const n of NAMES){try{D[n]=JSON.parse(localStorage.getItem('sew.'+n+'.v1')||'[]')}catch(e){D[n]=[]} if(!Array.isArray(D[n]))D[n]=[]}
+const saveLocal=n=>{try{localStorage.setItem('sew.'+n+'.v1',JSON.stringify(D[n]))}catch(e){}};
+const get=(n,id)=>D[n].find(x=>x.id===id);
+function put(n,r,quiet){const i=D[n].findIndex(x=>x.id===r.id); i<0?D[n].push(r):D[n][i]=r; saveLocal(n); if(cols[n])cols[n].doc(r.id).set(r).catch(()=>{}); if(!quiet)renderAll()}
+function drop(n,id){const rec=get(n,id); if(rec)phIds(rec).forEach(pDel); D[n]=D[n].filter(x=>x.id!==id); saveLocal(n); if(cols[n])cols[n].doc(id).delete().catch(()=>{}); renderAll()}
+
+// ---------- forms
+const M=[['bust','Bust / chest'],['ubust','Upper bust'],['waist','Waist'],['hhip','High hip'],['hip','Hip'],['shoulder','Shoulder width'],['arm','Arm length'],['bicep','Bicep'],['wrist','Wrist'],['neck','Neck'],['bwaist','Back waist length'],['rise','Rise (crotch depth)'],['thigh','Thigh'],['inseam','Inseam'],['outseam','Outseam'],['height','Height']];
+const TYPES=['Top or shirt','Dress','Skirt','Trousers','Jacket or coat','Other'];
+const STAT=['Planned','Cutting','Sewing','Fitting','Finished'];
+const opt=(n,none)=>[['',none],...D[n].slice().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>[x.id,x.name])];
+const SPEC={
+ projects:{t:'project',f:[['name','Project name','t'],['who','Who it is for','s',()=>opt('clients','Not set')],['pattern','Pattern','s',()=>opt('patterns','None yet')],['fabric','Fabric from the stash','s',()=>opt('fabrics','None yet')],['size','Size being cut','t'],['due','Needed by','d'],['notions','Notions to get, one per line','a','Zip, 22 in\nThread to match\nInterfacing'],['changes','Changes made to the pattern','a','e.g. Lengthened bodice 1 in, graded out one size at the hip'],['notes','Notes for next time','a']]},
+ fabrics:{t:'fabric',f:[['name','Name or description','t'],['photo','Photo of the fabric','ph'],['fibre','Fibre and type','t','e.g. Cotton lawn, wool crepe'],['len','Length','y'],['width','Width','l'],['washed','Already pre-washed','c'],['notes','Notes','a','Where it came from, colour, plans for it']]},
+ patterns:{t:'pattern',f:[['name','Pattern name and number','t'],['type','Garment','s',()=>TYPES.map(x=>[x,x])],['front','Envelope front','ph'],['back','Envelope back (yardage and size chart)','ph'],['y45','Fabric needed at 45 in (115 cm) wide, for your size','y'],['y60','Fabric needed at 60 in (150 cm) wide, for your size','y'],['chart','Size chart: one size per line as size, bust, waist, hip','ch'],['notions','Notions listed on the envelope','a'],['notes','Notes','a']]},
+ clients:{t:'person',f:[['name','Name','t'],['m','','m'],['notes','Fit notes','a','e.g. Prefers a looser fit at the hip. One shoulder sits lower.']]}
+};
+let formPh={};
+function openForm(n,id){
+  formPh={}; const sp=SPEC[n], r=get(n,id)||{}, H=$('#form-'+n);
+  H.innerHTML=`<h3>${id?'Edit '+esc(r.name):'New '+sp.t}</h3>`+sp.f.map(([k,l,t,x])=>{
+    const i=`f_${n}_${k}`, v=r[k];
+    if(t==='ph')return `<label>${l}</label><div class="phrow"><img id="${i}_img" class="phthumb" alt="" ${v?`data-ph="${esc(v)}"`:'hidden'}><button type="button" id="${i}_b" data-act="phpick" data-s="${n}" data-k="${k}">${v?'Change photo':'Add photo'}</button><button type="button" id="${i}_r" data-act="phrm" data-s="${n}" data-k="${k}" ${v?'':'hidden'}>Remove</button></div>`;
+    if(t==='m')return `<div class="fgrid">${M.map(([mk,ml])=>`<div><label for="m_${mk}">${ml} (<span class="u">${unit}</span>)</label><input id="m_${mk}" data-len inputmode="decimal" value="${esc(plain(r.m?.[mk]))}"></div>`).join('')}</div>`;
+    if(t==='c')return `<label class="chk"><input type="checkbox" id="${i}" ${v?'checked':''}> ${l}</label>`;
+    if(t==='s')return `<label for="${i}">${l}</label><select id="${i}">${x().map(([a,b])=>`<option value="${esc(a)}" ${a===(v||'')?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
+    if(t==='a')return `<label for="${i}">${l}</label><textarea id="${i}" rows="3" placeholder="${esc(x||'')}">${esc(v||'')}</textarea>`;
+    if(t==='ch')return `<label for="${i}">${l} (<span class="u">${unit}</span>)</label><textarea id="${i}" data-chart rows="5" placeholder="10, 32 1/2, 25, 34 1/2&#10;12, 34, 26 1/2, 36&#10;14, 36, 28, 38">${esc(chartText(r.sizes))}</textarea><p class="hint">Copy the body measurement chart from the envelope. Only the sizes you might cut are needed.</p>`;
+    if(t==='l')return `<label for="${i}">${l} (<span class="u">${unit}</span>)</label><input id="${i}" data-len inputmode="decimal" value="${esc(plain(v))}">`;
+    if(t==='y')return `<label for="${i}">${l} (<span class="uy">${unit==='cm'?'metres':'yards'}</span>)</label><input id="${i}" data-yd inputmode="decimal" value="${esc(plainY(v))}">`;
+    return `<label for="${i}">${l}</label><input id="${i}" ${t==='d'?'type="date"':'autocomplete="off"'} placeholder="${esc(x||'')}" value="${esc(v||'')}">`;
+  }).join('')+`<p class="hint" id="err_${n}" role="alert"></p><div class="acts"><button class="pri" data-act="save" data-s="${n}" data-id="${esc(id||'')}">Save</button><button data-act="cancel" data-s="${n}">Cancel</button></div>`;
+  H.hidden=false; hydrate(); H.scrollIntoView({block:'nearest'}); $(`#f_${n}_name`).focus();
+}
+async function saveForm(n,id){
+  const sp=SPEC[n], old=get(n,id), r={...(old||{}),id:id||n[0]+Date.now().toString(36)+Math.floor(Math.random()*1e3)};
+  for(const[k,,t]of sp.f){if(t==='ph')continue; const e=$(`#f_${n}_${k}`);
+    if(t==='m'){const m={}; M.forEach(([mk])=>{const v=len('#m_'+mk); if(ok(v))m[mk]=r3(v)});
+      if(old&&old.m&&Object.keys(old.m).length&&JSON.stringify(old.m)!==JSON.stringify(m))r.hist=[{d:old.updated||'',m:old.m},...(old.hist||[])].slice(0,8);
+      r.m=m}
+    else if(t==='c')r[k]=e.checked;
+    else if(t==='l'){const v=toIn(num(e.value)); r[k]=ok(v)?r3(v):null}
+    else if(t==='y'){const v=toYd(num(e.value)); r[k]=ok(v)?r3(v):null}
+    else if(t==='ch')r.sizes=parseChart(e.value);
+    else r[k]=e.value.trim();
+  }
+  if(!r.name){$('#err_'+n).textContent='Give it a name first.'; $(`#f_${n}_name`).focus(); return}
+  const gone=[];
+  for(const[k,,t]of sp.f){ if(t!=='ph'||!(k in formPh))continue; const nb=formPh[k], was=old?.[k]||'';
+    if(!nb){r[k]=''; if(was)gone.push(was); continue}
+    const pid=newPid(); try{await pPut(pid,nb); r[k]=pid; if(was)gone.push(was)}catch(e){toast('A photo couldn\'t be saved on this device. Everything else was saved.'); r[k]=was}}
+  formPh={}; gone.forEach(pDel);
+  if(n==='projects'&&!r.status)r.status='Planned';
+  r.updated=today(); $('#form-'+n).hidden=true; put(n,r);
+}
+function formPick(s,k){pick(false,bs=>{formPh[k]=bs[0]; const im=$(`#f_${s}_${k}_img`); im.removeAttribute('data-ph'); im.src=URL.createObjectURL(bs[0]); im.hidden=false; $(`#f_${s}_${k}_r`).hidden=false; $(`#f_${s}_${k}_b`).textContent='Change photo'})}
+function formRm(s,k){formPh[k]=null; const im=$(`#f_${s}_${k}_img`); im.hidden=true; im.removeAttribute('src'); im.removeAttribute('data-ph'); $(`#f_${s}_${k}_r`).hidden=true; $(`#f_${s}_${k}_b`).textContent='Add photo'}
+
+// ---------- shared card bits
+let askDel='';
+const row=(l,v)=>v?`<div><span>${l}</span><b>${v}</b></div>`:'';
+const txt=(l,v)=>v?`<p class="note"><b>${l}</b>${esc(v)}</p>`:'';
+const acts=(n,r)=>`<div class="acts"><button data-act="edit" data-s="${n}" data-id="${esc(r.id)}">Edit</button><button data-act="del" data-s="${n}" data-id="${esc(r.id)}">Delete</button></div>`+
+  (askDel===n+':'+r.id?`<div class="ask">Delete ${esc(r.name)}? This cannot be undone.<div class="acts"><button class="pri" data-act="yes" data-s="${n}" data-id="${esc(r.id)}">Yes, delete</button><button data-act="no">Keep</button></div></div>`:'');
+const empty=t=>`<div class="empty">${t}</div>`;
+const need=(p,w)=>!p||!ok(w)?null:w>=57?(ok(p.y60)?p.y60:ok(p.y45)?p.y45:null):w>=43?(ok(p.y45)?p.y45:null):null;
+
+// ---------- projects
+let pf='active';
+$('#pFilter').onclick=e=>{const b=e.target.closest('button'); if(!b)return; pf=b.dataset.pf; $$('#pFilter button').forEach(x=>x.setAttribute('aria-pressed',x===b)); renderProjects()};
+function photoBlock(p){const ph=sortPh(p.photos||[]);
+  return (ph.length?`<div class="thumbs">${ph.map(x=>`<figure><button class="thb" data-act="view" data-id="${esc(x.id)}" data-p="${esc(p.id)}" aria-label="${KIND[x.k]||'Photo'} ${esc(x.d||'')}"><img data-ph="${esc(x.id)}" alt=""></button><figcaption>${KIND[x.k]||''}</figcaption></figure>`).join('')}</div>`:'')+
+   `<p class="cap" style="margin-top:12px">Add a photo</p><div class="seg sm" role="group" aria-label="Add a photo">${KO.map(k=>`<button data-act="addph" data-id="${esc(p.id)}" data-k="${k}">+ ${KIND[k]}</button>`).join('')}</div>`+
+   (ph.length>1?`<div class="acts" style="margin-top:8px"><button data-act="compare" data-id="${esc(p.id)}">Compare photos</button></div>`:'')}
+function addPhotos(id,k){pick(true,async bs=>{const ph=[]; for(const b of bs){const pid=newPid(); try{await pPut(pid,b); ph.push({id:pid,k,d:today()})}catch(e){toast('The photo couldn\'t be saved on this device. It may be full.'); break}}
+  const p=get('projects',id); if(!p){ph.forEach(x=>pDel(x.id)); return} if(ph.length)put('projects',{...p,photos:[...(p.photos||[]),...ph]})})}
+function renderProjects(){
+  if(pf==='gallery'){const all=[]; for(const p of D.projects)for(const x of p.photos||[])if(x.k==='done')all.push([p,x]);
+    $('#list-projects').innerHTML=all.length?`<div class="gal">${all.map(([p,x])=>`<figure><button class="thb" data-act="view" data-id="${esc(x.id)}" data-p="${esc(p.id)}"><img data-ph="${esc(x.id)}" alt="${esc(p.name)}"></button><figcaption>${esc(p.name)}</figcaption></figure>`).join('')}</div>`:empty('Photos of finished makes show up here. Add them from a project card with <b>+ Finished</b>.'); hydrate(); return}
+  const list=D.projects.filter(p=>pf==='all'||(pf==='done')===(p.status==='Finished')).sort((a,b)=>STAT.indexOf(a.status)-STAT.indexOf(b.status)||String(a.due||'9').localeCompare(String(b.due||'9'))||a.name.localeCompare(b.name));
+  $('#list-projects').innerHTML=!D.projects.length?empty('No projects yet. Tap <b>New project</b> to start one. Adding your patterns and fabric under <b>Stash</b> first lets you pick them here.'):
+   !list.length?empty(pf==='done'?'Nothing finished yet.':'Nothing in progress. Finished projects are under the Finished filter.'):list.map(p=>{
+    const who=get('clients',p.who), pat=get('patterns',p.pattern), fab=get('fabrics',p.fabric), nd=fab?need(pat,fab.width):null;
+    const chk=pat&&fab&&ok(nd)&&ok(fab.len)?(fab.len+1e-6>=nd?`<p class="good">Enough fabric: needs ${fmtY(nd)}, you have ${fmtY(fab.len)}.</p>`:`<p class="bad">Short by ${fmtY(nd-fab.len)}: needs ${fmtY(nd)}, you have ${fmtY(fab.len)}.</p>`):'';
+    const lines=String(p.notions||'').split('\n').map(s=>s.trim()).filter(Boolean), tk=p.ticks||[];
+    return `<div class="card"><h3>${esc(p.name)}</h3>
+     <div class="seg sm" role="group" aria-label="Stage">${STAT.map(s=>`<button data-act="status" data-id="${esc(p.id)}" data-v="${s}" aria-pressed="${p.status===s}">${s}</button>`).join('')}</div>
+     <div class="meas one">${row('For',who&&esc(who.name))}${row('Pattern',pat&&esc(pat.name))}${row('Fabric',fab&&esc(fab.name))}${row('Size',esc(p.size))}${row('Needed by',esc(dd(p.due)))}</div>${chk}${photoBlock(p)}
+     ${lines.length?`<p class="cap" style="margin-top:12px">Notions</p>`+lines.map((l,i)=>`<label class="chk"><input type="checkbox" data-tick="${esc(p.id)}" data-i="${i}" ${tk.includes(l)?'checked':''}> <span>${esc(l)}</span></label>`).join(''):''}
+     ${txt('Changes to the pattern',p.changes)}${txt('Notes for next time',p.notes)}${acts('projects',p)}</div>`}).join('');
+  hydrate();
+}
+
+// ---------- stash
+function renderStash(){
+  const q=$('#sQ').value.toLowerCase(), hit=r=>[r.name,r.fibre,r.type,r.notes].join(' ').toLowerCase().includes(q);
+  const fl=D.fabrics.filter(hit).sort((a,b)=>a.name.localeCompare(b.name)), pl=D.patterns.filter(hit).sort((a,b)=>a.name.localeCompare(b.name));
+  const withY=D.patterns.filter(p=>ok(p.y45)||ok(p.y60));
+  $('#list-fabrics').innerHTML=!D.fabrics.length?empty('No fabric saved yet. Tap <b>Add fabric</b> and enter its length and width.'):!fl.length?empty('No fabric matches that search.'):fl.map(f=>{
+    const fits=ok(f.len)?withY.filter(p=>{const n=need(p,f.width); return ok(n)&&f.len+1e-6>=n}):[];
+    const use=D.projects.filter(p=>p.fabric===f.id&&p.status!=='Finished');
+    return `<div class="card">${f.photo?`<button class="thb" data-act="view" data-id="${esc(f.photo)}" data-cap="${esc(f.name)}"><img class="sw" data-ph="${esc(f.photo)}" alt="${esc(f.name)}"></button>`:''}<h3>${esc(f.name)}</h3><div class="meas one">${row('Fibre',esc(f.fibre))}${row('Length',ok(f.len)&&fmtY(f.len))}${row('Width',ok(f.width)&&fmt(f.width))}${row('Pre-washed',f.washed?'Yes':'Not yet')}${row('Set aside for',esc(use.map(p=>p.name).join(', ')))}</div>
+     ${withY.length&&ok(f.len)&&ok(f.width)?(fits.length?`<p class="good">Enough for: ${esc(fits.map(p=>p.name).join(', '))}</p>`:'<p class="hint">Not long enough for any saved pattern at this width.</p>'):''}
+     ${txt('Notes',f.notes)}${acts('fabrics',f)}</div>`}).join('');
+  $('#list-patterns').innerHTML=!D.patterns.length?empty('No patterns saved yet. Tap <b>Add pattern</b> and copy the yardage and size chart from the envelope.'):!pl.length?empty('No pattern matches that search.'):pl.map(p=>
+    `<div class="card">${p.front||p.back?`<div class="env">${[['front','Front'],['back','Back']].filter(([k])=>p[k]).map(([k,l])=>`<button class="thb" data-act="view" data-id="${esc(p[k])}" data-cap="${esc(p.name)} · envelope ${l.toLowerCase()}"><img data-ph="${esc(p[k])}" alt="Envelope ${l.toLowerCase()}"><span>${l}</span></button>`).join('')}</div>`:''}<h3>${esc(p.name)}</h3><div class="meas one">${row('Garment',esc(p.type))}${row('At 45" / 115 cm',ok(p.y45)&&fmtY(p.y45))}${row('At 60" / 150 cm',ok(p.y60)&&fmtY(p.y60))}${row('Size chart',p.sizes?.length?esc(p.sizes.map(z=>z.s).join(', ')):'')}</div>
+     ${txt('Notions',p.notions)}${txt('Notes',p.notes)}${acts('patterns',p)}</div>`).join('');
+  hydrate();
+}
+
+// ---------- people
+function renderPeople(){
+  const q=$('#cQ').value.toLowerCase(), list=D.clients.filter(c=>(c.name+' '+(c.notes||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  const grid=m=>M.filter(([k])=>ok(m?.[k])).map(([k,l])=>`<div><span>${l}</span><b>${fmt(m[k])}</b></div>`).join('');
+  $('#list-clients').innerHTML=!D.clients.length?empty('Nobody saved yet. Tap <b>Add person</b> and start with your own measurements.'):!list.length?empty('Nobody matches that search.'):list.map(c=>{
+    const ms=grid(c.m);
+    return `<div class="card"><h3>${esc(c.name)}</h3>${ms?`<div class="meas">${ms}</div>`:'<p class="hint">No measurements yet.</p>'}${txt('Fit notes',c.notes)}<p class="hint">Measured ${esc(c.updated||'')}</p>
+     ${c.hist?.length?`<details><summary>Earlier measurements (${c.hist.length})</summary>${c.hist.map(h=>`<p class="hint">${esc(h.d)}</p><div class="meas">${grid(h.m)}</div>`).join('')}</details>`:''}${acts('clients',c)}</div>`}).join('');
+}
+$('#cQ').oninput=renderPeople; $('#sQ').oninput=renderStash;
+
+// ---------- fit helper
+function fitSelects(){
+  for(const[id,n,none]of[['#fitWho','clients','Choose a person'],['#fitPat','patterns','Choose a pattern']]){const s=$(id),v=s.value; s.innerHTML=opt(n,none).map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join(''); if(get(n,v))s.value=v}
+}
+function calcFit(){
+  const R=$('#fitRes'), c=get('clients',$('#fitWho').value), p=get('patterns',$('#fitPat').value);
+  if(!D.clients.length||!D.patterns.length){R.innerHTML=`<p class="cap">To use the fit helper you need:</p><ul><li>${D.clients.length?'A person: done':'A person with measurements, under <a href="#people">Measurements</a>'}</li><li>${D.patterns.length?'A pattern: done':'A pattern with its size chart, under <a href="#stash">Stash</a>'}</li></ul>`;return}
+  if(!c||!p){R.innerHTML='<p class="cap">Choose a person and a pattern.</p>';return}
+  const z=p.sizes||[]; if(!z.length){R.innerHTML=`<p class="cap">${esc(p.name)} has no size chart yet.</p><p>Edit the pattern under <a href="#stash">Stash</a> and copy the chart from the envelope.</p>`;return}
+  const top=$('#fitType').value==='top', m=c.m||{};
+  const pick=(v,k)=>{if(!ok(v))return null; const i=z.findIndex(s=>ok(s[k])&&s[k]>=v-.126); return i};
+  const rows=[['Bust','bust','b'],['Waist','waist','w'],['Hip','hip','h']].map(([l,mk,k])=>({l,v:m[mk],k,i:pick(m[mk],k)}));
+  if(rows.every(r=>!ok(r.v))){R.innerHTML=`<p class="cap">${esc(c.name)} has no bust, waist or hip measurement saved yet.</p>`;return}
+  const nm=r=>r.i===null?'—':r.i<0?'above '+esc(z[z.length-1].s):esc(z[r.i].s);
+  const base=rows[top?0:2], bn=top?'bust':'hip';
+  let h='', notes=[];
+  if(base.i===null)h=`<p class="cap">Add ${esc(c.name)}'s ${bn} measurement to get a size.</p>`;
+  else if(base.i<0){h=`<p class="cap">Larger than this chart</p><div class="big">Grade up</div>`;notes.push(`The ${bn} is ${fmt(base.v-z[z.length-1][base.k])} larger than the biggest size listed (${esc(z[z.length-1].s)}). Grade the pattern up, or check whether it comes in a larger size range.`)}
+  else{h=`<p class="cap">Cut size (chosen by the ${bn})</p><div class="big">${esc(z[base.i].s)}</div>`;
+    const others=rows.filter(r=>r!==base&&r.i!==null&&r.i!==base.i&&(top||r.l!=='Bust'));
+    if(!others.length)notes.push('The other measurements land on the same size, so it can be cut straight.');
+    for(const r of others)notes.push(r.i<0?`The ${r.l.toLowerCase()} is larger than the biggest size on the chart. Add width there.`:`Blend to size <b>${esc(z[r.i].s)}</b> at the ${r.l.toLowerCase()}: draw a smooth line between the two sizes' cutting lines.`)}
+  if(top&&ok(m.bust)&&ok(m.ubust)&&m.bust-m.ubust>2.5){const ui=pick(m.ubust,'b'); notes.push(`The full bust is ${fmt(m.bust-m.ubust)} larger than the upper bust. Most patterns allow about 2". For a better fit at the shoulders and neck, many dressmakers choose the size from the upper bust${ui!==null&&ui>=0?' (size <b>'+esc(z[ui].s)+'</b> here)':''} and add a full bust adjustment.`)}
+  const fb=len('#fitFB'), fh=len('#fitFH'), ease=[];
+  if(ok(fb)&&ok(m.bust))ease.push(`Bust ease: <b>${fmt(fb-m.bust)}</b>`); if(ok(fh)&&ok(m.hip))ease.push(`Hip ease: <b>${fmt(fh-m.hip)}</b>`);
+  R.innerHTML=h+`<ul>${notes.map(n=>`<li>${n}</li>`).join('')}</ul>
+   <table><tr><th>Measure</th><th>${esc(c.name)}</th><th>Size</th><th>Chart</th></tr>${rows.map(r=>`<tr><td>${r.l}</td><td>${fmt(r.v)}</td><td>${nm(r)}</td><td>${r.i!==null&&r.i>=0?fmt(z[r.i][r.k]):'—'}</td></tr>`).join('')}</table>
+   ${ease.length?`<div class="warn">${ease.join(' · ')}. As a rough guide, fitted woven garments have about 2–4" of ease at the bust and hip; knits can have none.${ease.some(e=>e.includes('−'))?' <b>Negative ease only works in stretch fabric.</b>':''}</div>`:''}
+   <p class="hint">Sizes run differently between pattern companies. Make a test garment for anything fitted.</p>`;
+}
+$('#v-fit').addEventListener('input',calcFit);
+$('#fitPat').addEventListener('change',()=>{const p=get('patterns',$('#fitPat').value); if(p)$('#fitType').value=/Skirt|Trousers/.test(p.type||'')?'bottom':'top'; calcFit()});
+
+// ---------- alterations
+let mode='in';
+$$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode; $$('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b)); calcAlter()});
+function calcAlter(){
+  $('#aSeams').hidden=mode==='hem'; $('#aHem').hidden=mode!=='hem'; $('#aSAwrap').hidden=mode!=='out';
+  const pin=$('#aHow').value==='pin', R=$('#aRes');
+  $('#aAmtL').innerHTML=(pin?(mode==='out'?'Extra needed at each seam, measured flat':'Depth of the pinned fold at each seam'):'Total change around the body')+` (<span class="u">${unit}</span>)`;
+  if(mode==='hem'){
+    const cur=len('#hCur'),nw=len('#hNew'),dep=len('#hDep'),tu=len('#hTurn'),sh=cur-nw;
+    if(![cur,nw,dep,tu].every(ok)){R.innerHTML='<p class="cap">Fill in all four measurements.</p>';return}
+    const cut=dep+tu;
+    R.innerHTML=`<p class="cap">${sh>=0?'Shorten by':'Lengthen by'}</p><div class="big">${fmt(Math.abs(sh))}</div><ul>
+      <li>Mark the new fold line <b>${fmt(Math.abs(sh))}</b> ${sh>=0?'above':'below'} the current hem edge, all the way round.</li>
+      <li>Cut <b>${fmt(cut)}</b> below the fold line (hem depth ${fmt(dep)} + turn-under ${fmt(tu)}).</li>
+      <li>Press the turn-under first, then fold up ${fmt(dep)} along the marked line.</li>
+      <li>On a tapered leg or flared skirt the hem allowance is a different width from the garment where it folds up. Ease it in, or re-shape the side seams below the fold line.</li></ul>
+      ${sh<0?'<div class="warn">To lengthen, unpick the old hem first and check there is at least '+fmt(Math.abs(sh)+cut)+' of fabric below the new fold. If not, use a hem facing.</div>':''}`;
+    return;
+  }
+  const a=len('#aAmt'),N=+$('#aN').value;
+  if(!ok(a)||a<=0){R.innerHTML='<p class="cap">Enter the amount you measured.</p>';return}
+  const side=pin?a:a/N/2, per=side*2, A=per*N;
+  let h=`<p class="cap">Sew the new seam line</p><div class="big">${fmt(side)}</div><ul>
+    <li><b>${fmt(side)} ${mode==='in'?'inside':'outside'}</b> the old stitching, at each of the ${N} seam${N>1?'s':''}.</li>
+    <li>Each seam changes by ${fmt(per)}. Total change around the body: <b>${fmt(A)}</b>.</li>
+    <li>If the change is only needed in one place (the waist, say), taper the new line back to the old seam over 3–4" (8–10 cm) or more, so there is no bump.</li></ul>`;
+  if(side<1/16)h+='<div class="warn">This change is very small. You may get a better result from fewer seams.</div>';
+  if(mode==='out'){const sa=len('#aSA'),max=N*2*(sa-3/8);
+    if(ok(sa))h+=max<=0?'<div class="warn">There is no allowance to let out. Leave at least ⅜" in each seam.</div>':
+      `<div class="warn">These seams can let out <b>${fmt(max)}</b> at most, leaving ⅜" in each seam. ${A>max+1e-6?'<b>Your change is more than that.</b> Add a gusset or insert panel instead.':'Your change fits.'} Old stitch holes and fold lines may still show on some fabrics.</div>`}
+  R.innerHTML=h;
+}
+$('#v-alter').addEventListener('input',calcAlter);
+
+// ---------- tools
+const G=[['A-line skirt',2,1.5],['Straight trousers',3,2.25],['Button-up shirt',3,2.25],['T-shirt (knit)',2,1.5],['Simple dress',3.5,2.5],['Jacket shell',3.25,2.5],['Tote bag',1,.75]];
+$('#yG').innerHTML=G.map((g,i)=>`<option value="${i}">${g[0]}</option>`).join('');
+const out=(id,cap,val,extra)=>{$(id).innerHTML=val?`<p class="cap">${cap}</p><div class="big mid">${val}</div>${extra||''}`:''};
+function calcTools(){
+  const gw=len('#gW'),gr=+$('#gR').value; out('#gRes','Cut the strip',ok(gw)&&gw>0&&fmt(gw*gr),'<p class="hint">Plus seam allowances. Sew two rows of long stitches and pull up to fit.</p>');
+  const pw=len('#plW'),pn=parseInt($('#plN').value),pd=len('#plD');
+  out('#plRes','Fabric width needed',ok(pw)&&ok(pd)&&pn>0&&fmt(pw+pn*2*pd),ok(pw)&&pn>0?`<ul><li>Each pleat takes up ${fmt(2*pd)} of fabric.</li><li>Space the pleats ${fmt(pw/pn)} apart.</li><li>Plus seam allowances.</li></ul>`:'');
+  const em=len('#eM'); out('#eRes','Cut the elastic',ok(em)&&em>0&&fmt(em*.9+1),'<p class="hint">About 10% shorter than the body, plus 1" (2.5 cm) to overlap. Elastics vary, so pin it and try it on before sewing.</p>');
+  const lp=len('#lsP'),lb=len('#lsB'),ld=lb-lp; out('#lsRes',!ok(ld)?'':Math.abs(ld)<1/16?'No change needed':ld>0?'Lengthen by':'Shorten by',ok(ld)&&fmt(Math.abs(ld)),ok(ld)&&Math.abs(ld)>=1/16?`<p class="hint">Cut the pattern along its lengthen/shorten line and ${ld>0?'spread the pieces apart':'overlap the pieces'} by this amount, then smooth the side lines. Do the same on every piece that crosses that line.</p>`:'');
+  const W=len('#kW'),L=len('#kL'),k=+$('#kT').value;
+  if(ok(W)&&ok(L)&&W>0){const r=k===1?W/(2*Math.PI):k===2?W/Math.PI:2*W/Math.PI,Rr=r+L,fw=k===4?Rr:2*Rr,fh=k===1?2*Rr:Rr;
+    out('#kRes','Waist radius',fmt(r),`<ul><li>Hem radius ${fmt(Rr)}</li><li>The piece needs ${fmt(fw)} × ${fmt(fh)} of fabric${k===1?' (a full circle is usually cut as 2 or 4 panels)':''}</li><li>Add seam and hem allowances.</li></ul>`)} else $('#kRes').innerHTML='';
+  const bl=len('#bL'),bw=len('#bW'); out('#bRes','Start with a square of',ok(bl)&&ok(bw)&&bl>0&&bw>0&&fmt(Math.sqrt(bl*bw)*1.05),'<p class="hint">√(length × width), plus 5% for seams and trimming.</p>');
+  const pl=len('#pL'),bn=parseInt($('#pN').value); out('#pRes','Space button centres',ok(pl)&&bn>1&&fmt(pl/(bn-1)),`<p class="hint">${bn} buttons, ${bn-1} gaps.</p>`);
+  const ci=num($('#cvI').value),cc=num($('#cvC').value);
+  $('#cvIr').textContent=ok(ci)?(Math.round(ci*25.4)/10)+' cm':''; $('#cvCr').textContent=ok(cc)?f8(cc/2.54)+'"':'';
+  const g=G[+$('#yG').value],y=(+$('#yW').value===45?g[1]:g[2])*+$('#yS').value,yd=Math.ceil(y*8-1e-9)/8;
+  out('#yRes','Buy about',unit==='cm'?(Math.ceil(yd*9.144)/10)+' m':f8(yd)+' yd','<p class="hint">Add 10–15% for one-way prints, plaids to match, or fabric that will shrink.</p>');
+}
+$('#v-tools').addEventListener('input',calcTools);
+
+// ---------- fabric guide
+const F=[
+ ['Quilting cotton / poplin','Universal 80/12','All-purpose polyester or cotton','2.5 mm','Cotton, high heat with steam','Stable and easy to sew. Pre-wash, as it can shrink.'],
+ ['Denim','Jeans 90/14–100/16','Polyester; topstitch thread for visible seams','3 mm (topstitch 3.5 mm)','Cotton, high heat with steam','Hammer thick seams flat before sewing over them. Go slowly over the bulk.'],
+ ['Canvas / duck','Jeans 100/16','Heavy-duty polyester','3–3.5 mm','Cotton, high heat','Use a walking foot on many layers.'],
+ ['Linen','Universal 80/12–90/14','Polyester or cotton','2.5 mm','Linen, highest heat, lots of steam','Frays a lot, so finish edges with French seams or overlocking.'],
+ ['Silk charmeuse / satin','Microtex 60/8–70/10','Fine polyester or silk','2 mm','Silk, low, with a press cloth and no steam','Cut between tissue paper. Use fine silk pins in the seam allowance.'],
+ ['Chiffon / georgette','Microtex 60/8','Fine polyester','1.8–2 mm','Low, with a press cloth','Starch it before cutting. French seams and a narrow rolled hem.'],
+ ['Polyester satin','Microtex 70/10','Polyester','2–2.5 mm','Synthetic, low','Marks easily, so pin only within the seam allowance.'],
+ ['Cotton jersey (knit)','Ballpoint or jersey 75/11','Polyester','Narrow zigzag or stretch stitch','Medium heat','Don\'t stretch it while sewing. Use a twin needle for hems.'],
+ ['Spandex / activewear','Stretch 75/11','Polyester (woolly nylon in the looper)','Stretch stitch or 3-thread overlock','Low, or don\'t iron','The stretch needle prevents skipped stitches.'],
+ ['Wool suiting','Universal 80/12','Polyester','2.5 mm','Wool setting, with a press cloth and steam','Use a clapper to flatten seams. Don\'t over-press, or it goes shiny.'],
+ ['Fleece','Ballpoint 90/14','Polyester','3 mm','Don\'t iron (it melts)','Doesn\'t fray, so edges can stay raw. Use a walking foot.'],
+ ['Velvet','Microtex 80/12','Polyester','2.5–3 mm','Steam from the back over a needle board or towel','Cut every piece with the nap the same way. Use a walking foot. Don\'t press the pile flat.'],
+ ['Leather / faux leather','Leather 90/14–100/16','Heavy polyester','3.5 mm','Don\'t iron','Use clips instead of pins, since holes are permanent. A Teflon or roller foot helps.'],
+];
+const fid=i=>'g'+i;
+function renderFab(){
+  if(document.activeElement?.dataset?.note!==undefined)return; // don't redraw while she is typing a note
+  const q=$('#fQ').value.toLowerCase(), rows=F.map((f,i)=>[f,i]).filter(([f,i])=>(f.join(' ')+' '+(get('notes',fid(i))?.text||'')).toLowerCase().includes(q));
+  $('#fList').innerHTML=rows.length?rows.map(([f,i])=>`<div class="card"><h3>${f[0]}</h3><div class="meas one"><div><span>Needle</span><b>${f[1]}</b></div><div><span>Thread</span><b>${f[2]}</b></div><div><span>Stitch length</span><b>${f[3]}</b></div><div><span>Iron</span><b>${f[4]}</b></div></div><p class="note">${f[5]}</p>
+    <label for="n_${i}">My settings and notes</label><textarea id="n_${i}" data-note="${i}" rows="2" placeholder="e.g. Tension 3.5, walking foot, 2.8 mm on the Janome">${esc(get('notes',fid(i))?.text||'')}</textarea></div>`).join(''):empty('No fabric matches that search.');
+}
+$('#fQ').oninput=renderFab;
+$('#fList').addEventListener('change',e=>{const i=e.target.dataset.note; if(i===undefined)return; put('notes',{id:fid(i),name:F[i][0],text:e.target.value.trim()},true)});
+
+// ---------- photo viewer and comparison
+let ov=null;
+function closeOv(){const o=$('#ov'); o.hidden=true; o.innerHTML=''; ov=null; document.body.style.overflow=''}
+function showOv(h){const o=$('#ov'); o.innerHTML=`<div class="ovin" role="dialog" aria-modal="true">${h}</div>`; o.hidden=false; document.body.style.overflow='hidden'; hydrate(); o.querySelector('[data-act=ovclose]')?.focus()}
+function viewPhoto(id,pid,cap,ask){const p=pid?get('projects',pid):null, x=p&&(p.photos||[]).find(q=>q.id===id); ov={t:'v',id,pid,cap};
+  const c=x?`${esc(p.name)} · ${KIND[x.k]||''}${x.d?' · '+esc(x.d):''}`:esc(cap||'');
+  showOv(`<div class="ovbar"><span>${c}</span><button data-act="ovclose">Close</button></div><img class="ovimg" data-ph="${esc(id)}" alt="">`+(x?`<div class="acts">${(p.photos||[]).length>1?`<button data-act="compare" data-id="${esc(pid)}" data-a="${esc(id)}">Compare with another photo</button>`:''}<button data-act="phdel">Delete photo</button></div>${ask?`<div class="ask">Delete this photo? This cannot be undone.<div class="acts"><button class="pri" data-act="phdelyes">Yes, delete</button><button data-act="phdelno">Keep</button></div></div>`:''}`:''))}
+function delPhoto(){const p=get('projects',ov.pid), id=ov.id; closeOv(); if(!p)return; pDel(id); put('projects',{...p,photos:(p.photos||[]).filter(q=>q.id!==id)})}
+function compare(pid,a,b,mode,op){const p=get('projects',pid), ph=p?sortPh(p.photos||[]):[]; if(ph.length<2){closeOv(); return}
+  if(!ph.some(q=>q.id===a))a=ph[0].id; if(!ph.some(q=>q.id===b)||b===a)b=ph.find(q=>q.id!==a).id; mode=mode||'side'; op=op??50; ov={t:'c',pid,a,b,mode,op};
+  const lab=id=>{const q=ph.find(x=>x.id===id); return (KIND[q.k]||'')+(q.d?' · '+esc(q.d):'')};
+  const row=(slot,cur)=>`<div class="pick" role="group" aria-label="${slot==='a'?'First':'Second'} photo">${ph.map(q=>`<button data-act="cmppick" data-k="${slot}" data-id="${esc(q.id)}" aria-pressed="${q.id===cur}" aria-label="${lab(q.id)}"><img data-ph="${esc(q.id)}" alt=""></button>`).join('')}</div>`;
+  showOv(`<div class="ovbar"><span>Compare · ${esc(p.name)}</span><button data-act="ovclose">Close</button></div>
+   <div class="seg sm" role="group" aria-label="View"><button data-act="cmpmode" data-k="side" aria-pressed="${mode==='side'}">Side by side</button><button data-act="cmpmode" data-k="over" aria-pressed="${mode==='over'}">Overlay</button></div>
+   ${mode==='side'?`<div class="cmp"><figure><img data-ph="${esc(a)}" alt=""><figcaption class="hint">${lab(a)}</figcaption></figure><figure><img data-ph="${esc(b)}" alt=""><figcaption class="hint">${lab(b)}</figcaption></figure></div>`
+   :`<div class="stackc"><img data-ph="${esc(a)}" alt=""><img data-ph="${esc(b)}" alt="" id="cmpTop" style="opacity:${op/100}"></div><label for="cmpOp">Fade from ${lab(a)} to ${lab(b)}</label><input type="range" id="cmpOp" min="0" max="100" value="${op}" style="padding:0">`}
+   <p class="cap" style="margin-top:14px">First photo</p>${row('a',a)}<p class="cap" style="margin-top:8px">Second photo</p>${row('b',b)}
+   <p class="hint">For fitting photos, stand in the same spot, pose and light each time, so the changes are easy to see.</p>`)}
+function cmpPick(k,id){if(k==='a'){if(id===ov.b)ov.b=ov.a; ov.a=id}else{if(id===ov.a)ov.a=ov.b; ov.b=id} compare(ov.pid,ov.a,ov.b,ov.mode,ov.op)}
+$('#ov').addEventListener('input',e=>{if(e.target.id==='cmpOp'&&ov){ov.op=+e.target.value; $('#cmpTop').style.opacity=ov.op/100}});
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeOv()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ov)closeOv()});
+
+// ---------- fabric preview
+const GARM={
+ dress:['Dress','M70 20 Q100 40 130 20 L150 30 L140 70 Q135 100 128 120 L175 285 Q100 298 25 285 L72 120 Q65 100 60 70 L50 30 Z',['M72 120 Q100 127 128 120','M100 127 L97 290','M86 136 L56 284','M114 136 L144 284']],
+ skirt:['Skirt','M62 30 L138 30 L140 50 L182 280 Q100 294 18 280 L60 50 Z',['M61 44 L139 44','M100 50 L100 290','M80 55 L52 282','M120 55 L148 282']],
+ top:['Top','M72 20 Q100 38 128 20 L160 32 L188 80 L162 96 L148 76 L150 230 Q100 238 50 230 L52 76 L38 96 L12 80 L40 32 Z',['M52 76 L148 76','M100 60 L100 232','M150 120 Q125 128 100 120']],
+ trousers:['Trousers','M58 20 L142 20 L150 90 L168 290 L118 290 L102 110 L98 110 L82 290 L32 290 L50 90 Z',['M57 34 L143 34','M100 34 L100 110','M75 100 L58 286','M125 100 L142 286']]};
+let pvTmp={a:'',b:''}, pvTok=0, pvAuto=false;
+function pvSel(){const fs=D.fabrics.filter(f=>f.photo).sort((a,b)=>a.name.localeCompare(b.name));
+  for(const k of['a','b']){const s=$('#pv'+k.toUpperCase()), v=s.value;
+    s.innerHTML=[['',k==='a'?'Choose a fabric':'None'],...(pvTmp[k]?[['_tmp','Photo just for now']]:[]),...fs.map(f=>[f.id,f.name])].map(([x,l])=>`<option value="${esc(x)}">${esc(l)}</option>`).join('');
+    if([...s.options].some(o=>o.value===v))s.value=v}
+  if(!pvAuto&&fs.length&&!$('#pvA').value){$('#pvA').value=fs[0].id; pvAuto=true}}
+function garment(k,u,g,S){return `<svg viewBox="0 0 200 300" role="img" aria-label="${g[0]} in this fabric"><defs><pattern id="pf${k}" patternUnits="userSpaceOnUse" width="${S}" height="${S}"><image href="${esc(u)}" width="${S}" height="${S}" preserveAspectRatio="xMidYMid slice"/></pattern>
+  <linearGradient id="sh${k}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient></defs>
+  <path d="${g[1]}" fill="url(#pf${k})"/><path d="${g[1]}" fill="url(#sh${k})"/>${g[2].map(f=>`<path d="${f}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2"/>`).join('')}<path d="${g[1]}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`}
+async function drawPreview(){const t=++pvTok, g=GARM[$('#pvG').value], S=+$('#pvS').value, slots=[];
+  for(const k of['a','b']){const v=$('#pv'+k.toUpperCase()).value; if(!v)continue; const f=get('fabrics',v), u=v==='_tmp'?pvTmp[k]:await url(f?.photo); if(u)slots.push([k,u,v==='_tmp'?'Photo '+k.toUpperCase()+' (not saved)':f?.name||''])}
+  if(t!==pvTok)return; const R=$('#pvRes'), any=D.fabrics.some(f=>f.photo);
+  if(!slots.length){R.innerHTML=`<p class="cap">${any?'Choose a fabric to see it as a '+g[0].toLowerCase()+'.':'No fabric photos yet.'}</p>${any?'':'<p>Add a photo to a fabric in your <a href="#stash">Stash</a>, or tap <b>Use a photo without saving it</b>.</p>'}`; return}
+  R.innerHTML=`<div class="pvg">${slots.map(([k,u,n])=>`<figure>${garment(k,u,g,S)}<figcaption>${esc(n)}</figcaption></figure>`).join('')}</div><p class="hint">A rough sketch for comparing prints and colours. Real fabric drapes, shines and moves differently.</p>`}
+function pvTemp(k){pick(false,bs=>{if(pvTmp[k])URL.revokeObjectURL(pvTmp[k]); pvTmp[k]=URL.createObjectURL(bs[0]); pvSel(); $('#pv'+k.toUpperCase()).value='_tmp'; drawPreview()})}
+$('#v-preview').addEventListener('input',drawPreview); $('#v-preview').addEventListener('change',drawPreview);
+
+// ---------- clicks on cards and forms
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]'); if(!b)return; const{act,s,id,v,k,a,p,cap}=b.dataset;
+  if(act==='new')openForm(s,''); else if(act==='edit')openForm(s,id); else if(act==='save')saveForm(s,id); else if(act==='cancel')$('#form-'+s).hidden=true;
+  else if(act==='del'){askDel=s+':'+id;renderAll()} else if(act==='no'){askDel='';renderAll()} else if(act==='yes'){askDel='';drop(s,id)}
+  else if(act==='status'){const q=get('projects',id); if(q)put('projects',{...q,status:v})}
+  else if(act==='phpick')formPick(s,k); else if(act==='phrm')formRm(s,k); else if(act==='addph')addPhotos(id,k);
+  else if(act==='view')viewPhoto(id,p,cap); else if(act==='ovclose')closeOv(); else if(act==='phdel')viewPhoto(ov.id,ov.pid,ov.cap,true); else if(act==='phdelno')viewPhoto(ov.id,ov.pid,ov.cap); else if(act==='phdelyes')delPhoto();
+  else if(act==='compare')compare(id,a); else if(act==='cmppick')cmpPick(k,id); else if(act==='cmpmode')compare(ov.pid,ov.a,ov.b,k,ov.op); else if(act==='pvtemp')pvTemp(k)});
+$('#list-projects').addEventListener('change',e=>{const t=e.target; if(t.dataset.tick===undefined)return; const p=get('projects',t.dataset.tick); if(!p)return;
+  const l=String(p.notions||'').split('\n').map(s=>s.trim()).filter(Boolean)[+t.dataset.i], tk=(p.ticks||[]).filter(x=>x!==l); if(t.checked)tk.push(l); put('projects',{...p,ticks:tk},true)});
+
+// ---------- backup
+$('#bCopy').onclick=async()=>{const t=JSON.stringify({v:2,...D}); $('#bTxt').value=t; try{await navigator.clipboard.writeText(t);$('#bMsg').textContent='Backup copied. Paste it into a note or an email to yourself.'}catch(e){$('#bMsg').textContent='Copy the text in the box above.'}};
+async function restore(text){let a=JSON.parse(text), n=0;
+  if(a&&!Array.isArray(a)&&a.photos&&typeof a.photos==='object')for(const[id,s]of Object.entries(a.photos))if(typeof s==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,/.test(s)){try{delete urls[id]; await pPut(String(id),fromData(s))}catch(e){}} if(Array.isArray(a))a={clients:a}; if(!a||typeof a!=='object')throw 0;
+  for(const k of NAMES)for(const r of(Array.isArray(a[k])?a[k]:[]))if(r&&typeof r==='object'&&r.id&&(r.name||k==='notes')){put(k,{...r,id:String(r.id),name:String(r.name||'')},true);n++}
+  if(!n)throw 0; renderAll(); return n}
+const said=n=>'Restored '+n+' item'+(n===1?'':'s')+'.', bad='That doesn\'t look like a backup from this app.';
+$('#bLoad').onclick=async()=>{try{$('#bMsg').textContent=said(await restore($('#bTxt').value))}catch(e){$('#bMsg').textContent=bad}};
+$('#bFile').onchange=async e=>{const f=e.target.files[0]; if(!f)return; $('#bFmsg').textContent='Restoring…'; try{$('#bFmsg').textContent=said(await restore(await f.text()))}catch(x){$('#bFmsg').textContent=bad} e.target.value=''};
+let bkUrl='';
+$('#bSave').onclick=async()=>{const m=$('#bFmsg'); m.textContent='Preparing backup…'; const o={v:3,...D,photos:{}}; let c=0;
+  for(const id of allPh()){try{const b=await pGet(id); if(b){o.photos[id]=await toData(b); c++}}catch(e){}}
+  const d=new Date(), pp=n=>String(n).padStart(2,'0'), name='sewing-backup-'+d.getFullYear()+'-'+pp(d.getMonth()+1)+'-'+pp(d.getDate())+'.json';
+  if(bkUrl)URL.revokeObjectURL(bkUrl); bkUrl=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));
+  m.innerHTML=`Backup ready${c?', with '+c+' photo'+(c===1?'':'s'):''}. Tap below to save it, then keep it somewhere safe.<br><a class="pri" id="bDl" href="${bkUrl}" download="${name}">Save ${name}</a>`};
+$('#bFmsg').addEventListener('click',e=>{if(e.target.id!=='bDl')return; try{localStorage.setItem('sew.lastBackup',new Date().toLocaleDateString())}catch(x){} setTimeout(nudge,50)});
+function nudge(){let last=''; try{last=localStorage.getItem('sew.lastBackup')||''}catch(x){} const any=NAMES.some(n=>D[n].length);
+  $('#bNudge').hidden=!any; $('#bNudge').innerHTML=last?'Last backup saved '+esc(last)+'.':'<b>No backup saved yet.</b> Your work lives only in this browser. Save one at the bottom of this page.'}
+
+function renderAll(){nudge();pvSel();drawPreview();renderProjects();renderStash();renderPeople();renderFab();fitSelects();calcFit();calcAlter();calcTools();hydrate()}
+
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window.self)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+paintUnits(); route(); renderAll();
+}
+</script>
+</body>
+</html>
